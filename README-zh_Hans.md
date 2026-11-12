@@ -66,7 +66,7 @@
 
 # Android 4.19 快速上手
 
-本分支基于 **v2.10.0**，为**具备所需 eBPF 回移植能力的 Android ARM64 4.19–5.4 内核**
+本分支起始于 **v2.10.0**，现已 rebase 到上游 **master**，为**具备所需 eBPF 回移植能力的 Android ARM64 4.19–5.4 内核**
 增加显式启用、能力检测通过后才运行的实验模式。不更换手机内核、不伪装版本、不关闭 SELinux。
 已验证环境：OnePlus 9R、LineageOS 24 / Android 17、4.19.325 内核、SELinux Enforcing。
 
@@ -99,11 +99,12 @@ mkdir -p "$CAPTURE_DIR"
   -m text \
   --text-source=hook \
   --mapsize=64 \
-  --eventaddr="$CAPTURE_DIR/events.txt"
+  --output="$CAPTURE_DIR/events.jsonl"
 ```
 
-在 App 内触发请求，完成后按 **Ctrl+C** 停止。TLS 请求/响应数据保存在 `events.txt`，
-启动信息和运行日志显示在控制台。在电脑端拉取采集目录：
+在 App 内触发请求，完成后按 **Ctrl+C** 停止。TLS 请求/响应事件与运行日志会以
+Protobuf v2 JSON Lines 格式写入 `events.jsonl`（如需同时在终端输出可追加
+`--output=stdout`）。在电脑端拉取采集目录：
 
 ```sh
 adb pull /data/local/tmp/ecapture-logs ./ecapture-logs

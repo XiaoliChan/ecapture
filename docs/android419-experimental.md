@@ -1,6 +1,9 @@
 # Experimental Android ARM64 backport profile
 
-Base: eCapture v2.10.0 (`eb363adcaeb094eb82c943f60297a2629d14420f`).
+Original implementation and phone validation base: eCapture v2.10.0
+(`eb363adcaeb094eb82c943f60297a2629d14420f`).
+Current upstream rebase target: master / v2.12.1
+`88704cea143fe99d313123d7a8bdfe34ae99998d` (2026-12-07 fetch).
 This branch adapts the user-space tool, not the phone kernel. Stock upstream
 platform minimums remain the default. No uname spoofing is used.
 
@@ -12,7 +15,11 @@ kernels 4.19 through 5.4, and only for:
 - `tls -m text --text-source=hook --btf=2`;
 - an explicit positive `--pid` and absolute `--libssl` path;
 - optional uint32 `--uid` (zero means no UID filter);
-- no HTTP config reload (`--listen`) or cgroup filtering.
+- no HTTP config reload (`--config-listen`) or cgroup filtering.
+
+Upstream now prioritizes text/pcapng development. This fork retains the
+explicitly limited text/hook compatibility experiment; rebasing does not
+establish PCAP/keylog support on the target 4.19 kernel.
 
 The profile loads temporary, unpinned BPF maps/programs to check helper
 availability, tracing program type, required map types, JMP32, large programs,
@@ -57,7 +64,7 @@ make ANDROID=1 TARGET_ARCH=arm64 \
 
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath \
   -tags 'ecap_android,netgo,ebpfassets' \
-  -ldflags '-s -w -X github.com/gojue/ecapture/v2/cli/cmd.GitVersion=android419-experimental-v2.10.0-text-threadfix -X github.com/gojue/ecapture/v2/internal/config.ByteCodeFiles=noncore' \
+  -ldflags '-s -w -X github.com/gojue/ecapture/v2/cli/cmd.GitVersion=android419-experimental-v2.12.1-88704ce -X github.com/gojue/ecapture/v2/internal/config.ByteCodeFiles=noncore' \
   -o "$inputs/ecapture" ./
 ```
 
@@ -74,7 +81,7 @@ Run as root, using the library path actually mapped by the target process:
   --pid=12345 --uid=10123 \
   --libssl=/apex/com.android.conscrypt/lib64/libssl.so \
   --ssl_version=boringssl_a_17 -m text --text-source=hook \
-  --mapsize=64 --eventaddr=/data/local/tmp/tls-events.txt
+  --mapsize=64 --output=/data/local/tmp/tls-events.jsonl
 ```
 
 Use a private output directory, stop with SIGINT, and verify the PID again
@@ -83,7 +90,7 @@ headers. This profile does not provide an automatic target-lifetime watcher.
 
 ## Verification and remaining limitations
 
-Verified on one OnePlus 9R running Android 17 / LineageOS 24, kernel
+The original v2.10.0-based adaptation was verified on one OnePlus 9R running Android 17 / LineageOS 24, kernel
 `4.19.325-cip136-st20-perf-g078365e5318d`, with SELinux Enforcing:
 
 - 18 load-only capability checks passed; no kernel/BTF/SELinux changes.
@@ -94,6 +101,20 @@ Verified on one OnePlus 9R running Android 17 / LineageOS 24, kernel
   plaintext; a second PID was excluded and a mismatched UID produced no events.
 - A user-selected app produced TLS events from six worker threads, all with
   the selected TGID. Shutdown was graceful. No app data is included here.
+
+After rebasing onto `88704ce` (`v2.12.1`), targeted Go tests passed for
+`cli/cmd`, `internal/config`, `internal/probe/openssl`, and `pkg/util/kernel`.
+The Android 17 exact-header non-CO-RE asset and ARM64 diagnostic binary were
+rebuilt and verified on OnePlus 9R running Android 17 / LineageOS 24, kernel
+`4.19.325-cip137-st21-perf-g9a15643e7397`:
+
+- 18/18 load-only capability checks (`android419check`) passed.
+- Stock 4.19 rejection (without `--experimental-android419`) and
+  `--config-listen` rejection under `--experimental-android419` passed.
+- Independent `curl` requests against a local HTTPS test server
+  (`/system/lib64/libssl.so`) produced request and response plaintext in
+  `--output` Protobuf v2 JSON Lines, excluded a concurrent non-target PID, and
+  exited cleanly on `SIGINT`.
 
 The full default-tag race run was not green: MySQL tests require an unavailable
 `/usr/sbin/mysqld`, and the upgrade API test timed out. Production-tag lint and

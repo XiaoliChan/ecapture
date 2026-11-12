@@ -62,7 +62,7 @@
 
 # Android 4.19 quick start
 
-This branch is based on **v2.10.0** and adds an opt-in, capability-gated Android
+This branch originated from **v2.10.0**, is rebased onto upstream **master**, and adds an opt-in, capability-gated Android
 ARM64 profile for kernels **4.19–5.4 with the required eBPF backports**. It does
 not change the phone kernel, spoof its version, or disable SELinux. Validated:
 OnePlus 9R, LineageOS 24 / Android 17, kernel 4.19.325, SELinux Enforcing.
@@ -97,12 +97,13 @@ mkdir -p "$CAPTURE_DIR"
   -m text \
   --text-source=hook \
   --mapsize=64 \
-  --eventaddr="$CAPTURE_DIR/events.txt"
+  --output="$CAPTURE_DIR/events.jsonl"
 ```
 
 Trigger a request in the app, then press **Ctrl+C** to stop. TLS request/response
-data goes to `events.txt`; startup and operational messages remain on the
-console. From the host, retrieve the capture directory with:
+events and runtime logs are written as Protobuf v2 JSON Lines to `events.jsonl`
+(add `--output=stdout` to also print to the console). From the host, retrieve
+the capture directory with:
 
 ```sh
 adb pull /data/local/tmp/ecapture-logs ./ecapture-logs
